@@ -1018,6 +1018,10 @@ class App(Gtk.Application):
         (self.get_active_window() or Window(self)).present()
 
 
-if __name__ == "__main__":
+def main():
     GLib.set_application_name("Android Log Reader")
     App().run()
+
+
+if __name__ == "__main__":
+    main()

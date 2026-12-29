@@ -21,11 +21,23 @@
 
 ## Linux
 
+### Один файл .pyz
+
 Нужны `adb`, Python 3 и GTK 4.12 или новее. В Ubuntu, Mint и Debian:
 
 ```bash
 sudo apt install adb python3-gi gir1.2-gtk-4.0
 ```
+
+Скачайте [AndroidLogReader.pyz](https://github.com/Aleksandr-Kai/android-log-reader/releases/latest/download/AndroidLogReader.pyz) и запустите:
+
+```bash
+python3 AndroidLogReader.pyz
+```
+
+### Из исходников
+
+Зависимости те же, что у `.pyz`.
 
 ```bash
 git clone https://github.com/Aleksandr-Kai/android-log-reader.git
@@ -35,11 +47,12 @@ git clone https://github.com/Aleksandr-Kai/android-log-reader.git
 cd android-log-reader && ./run.sh
 ```
 
-`./install.sh` добавит ярлык в меню приложений.
+`./install.sh` добавит ярлык в меню приложений. Файл `.pyz` собирает
+`packaging/build_pyz.sh`.
 
 ## Windows
 
-Скачайте [AndroidLogReader.exe](https://github.com/Aleksandr-Kai/android-log-reader/raw/main/windows/AndroidLogReader.exe)
+Скачайте [AndroidLogReader.exe](https://github.com/Aleksandr-Kai/android-log-reader/releases/latest/download/AndroidLogReader.exe)
 и положите рядом папку [platform-tools](https://developer.android.com/tools/releases/platform-tools)
 с `adb`. Подробности и сборка из исходников описаны в [windows/README.md](windows/README.md).
 
