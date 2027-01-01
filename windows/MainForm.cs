@@ -142,7 +142,9 @@ namespace AndroidLogReader
             AppBox.Items.Add(AllApps);
             AppBox.SelectedIndex = 0;
             AppBox.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            AppBox.AutoCompleteSource = AutoCompleteSource.ListItems;
+            // Не ListItems: с ним Items.Clear() пересоздаёт элемент, и список,
+            // который SortApps() обновляет при открытии, сразу сворачивается.
+            AppBox.AutoCompleteSource = AutoCompleteSource.CustomSource;
             AppBox.SelectedIndexChanged += delegate { if (!updating) ApplyApp(); };
             AppBox.DropDown += delegate { SortApps(); };
             AppBox.Leave += delegate { ApplyApp(); };
@@ -418,6 +420,9 @@ namespace AndroidLogReader
             if (index < 0) AppName = null;
             AppBox.SelectedIndex = index + 1;
             AppBox.EndUpdate();
+            var hints = new AutoCompleteStringCollection();
+            hints.AddRange(names.ToArray());
+            AppBox.AutoCompleteCustomSource = hints;
             updating = false;
             if (Uid(AppName) != appUid) UpdateFilter(); // после переустановки uid новый
         }

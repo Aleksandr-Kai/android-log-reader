@@ -56,8 +56,6 @@ cd android-log-reader && ./run.sh
 и положите рядом папку [platform-tools](https://developer.android.com/tools/releases/platform-tools)
 с `adb`. Подробности и сборка из исходников описаны в [windows/README.md](windows/README.md).
 
-Версия для Windows пока проверена только в Wine.
-
 ## Фильтры
 
 - **Теги** через запятую: `Foo` (содержит), `-Foo` (скрыть), `=Foo` (точно).
