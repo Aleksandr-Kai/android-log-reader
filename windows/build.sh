@@ -9,7 +9,7 @@ tests="$(mktemp -d)"
 trap 'rm -rf "$tests"' EXIT
 wine "$csc" "${common[@]}" /target:winexe /win32icon:app.ico /out:AndroidLogReader.exe \
     /r:System.Windows.Forms.dll /r:System.Drawing.dll \
-    Program.cs MainForm.cs InfoForm.cs LogView.cs Core.cs DeviceInfo.cs &
+    Program.cs MainForm.cs AppPicker.cs InfoForm.cs LogView.cs Core.cs DeviceInfo.cs &
 app=$!
 wine "$csc" "${common[@]}" /target:exe "/out:Z:$tests/Tests.exe" Tests.cs Core.cs DeviceInfo.cs
 wait "$app"

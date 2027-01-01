@@ -22,12 +22,11 @@ namespace AndroidLogReader
     public sealed class MainForm : Form
     {
         const int MaxLines = 200000;
-        const string AllApps = "Все приложения";
         const string NoDevices = "Нет устройств";
 
         internal readonly LogView View;
         internal readonly ComboBox DeviceBox = Combo(190), LevelBox = Combo(150);
-        internal readonly ComboBox AppBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown };
+        internal readonly AppPicker AppBox = new AppPicker();
         internal readonly TextBox TagBox = new TextBox(), TextBox = new TextBox();
         internal readonly CheckBox PauseButton = Toggle("Пауза"), FollowButton = Toggle("Следить"),
             RegexButton = Toggle(".*"), OnlyButton = Toggle("Только совпадения");
@@ -125,8 +124,8 @@ namespace AndroidLogReader
 
             foreach (Control c in new Control[] { DeviceBox, LevelBox })
                 c.Width = S(c.Width);
-            AppBox.DropDownHeight = S(420);
-            AppBox.DropDownWidth = S(380);
+            AppBox.SetPopupSize(S(460), S(480));
+            AppBox.Height = LevelBox.Height + S(3);
             DeviceBox.Items.Add(NoDevices);
             DeviceBox.SelectedIndex = 0;
             DeviceBox.SelectedIndexChanged += delegate
@@ -139,21 +138,8 @@ namespace AndroidLogReader
             LevelBox.SelectedIndex = Math.Max(0, Math.Min(5, Setting("level", 0)));
             LevelBox.SelectedIndexChanged += delegate { UpdateFilter(); };
 
-            AppBox.Items.Add(AllApps);
-            AppBox.SelectedIndex = 0;
-            AppBox.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            // Не ListItems: с ним Items.Clear() пересоздаёт элемент, и список,
-            // который SortApps() обновляет при открытии, сразу сворачивается.
-            AppBox.AutoCompleteSource = AutoCompleteSource.CustomSource;
-            AppBox.SelectedIndexChanged += delegate { if (!updating) ApplyApp(); };
-            AppBox.DropDown += delegate { SortApps(); };
-            AppBox.Leave += delegate { ApplyApp(); };
-            AppBox.KeyDown += delegate(object s, KeyEventArgs e)
-            {
-                if (e.KeyCode != Keys.Enter) return;
-                e.SuppressKeyPress = true;
-                ApplyApp();
-            };
+            AppBox.Names = SortedApps;
+            AppBox.Picked += delegate(string name) { SetApp(name); };
 
             TagBox.TextChanged += delegate { typing.Stop(); typing.Start(); };
             TextBox.TextChanged += delegate { typing.Stop(); typing.Start(); };
@@ -392,7 +378,7 @@ namespace AndroidLogReader
                 if (!same) break;
                 same = Packages.TryGetValue(p.Key, out uid) && uid == p.Value;
             }
-            if (!same && !AppBox.DroppedDown && !AppBox.Focused) SetPackages(packages, users);
+            if (!same) SetPackages(packages, users);
             View.Invalidate();
         }
 
@@ -411,24 +397,12 @@ namespace AndroidLogReader
             names.Sort((a, b) => users.Contains(a) != users.Contains(b)
                 ? (users.Contains(a) ? -1 : 1) : string.CompareOrdinal(a, b));
             appNames = names;
-            updating = true;
-            AppBox.BeginUpdate();
-            AppBox.Items.Clear();
-            AppBox.Items.Add(AllApps);
-            AppBox.Items.AddRange(names.ToArray());
-            int index = AppName == null ? -1 : names.IndexOf(AppName);
-            if (index < 0) AppName = null;
-            AppBox.SelectedIndex = index + 1;
-            AppBox.EndUpdate();
-            var hints = new AutoCompleteStringCollection();
-            hints.AddRange(names.ToArray());
-            AppBox.AutoCompleteCustomSource = hints;
-            updating = false;
+            if (AppName != null && !packages.ContainsKey(AppName)) AppBox.Selected = AppName = null;
             if (Uid(AppName) != appUid) UpdateFilter(); // после переустановки uid новый
         }
 
-        /// <summary>Поднимает в начало списка приложения, чьи строки есть в логе.</summary>
-        internal void SortApps()
+        /// <summary>Имена для выбора: сначала приложения, чьи строки есть в логе.</summary>
+        internal List<string> SortedApps()
         {
             var seen = new Dictionary<int, int>(); // pid -> uid
             foreach (Entry e in Entries) seen[e.Pid] = e.Uid;
@@ -440,18 +414,10 @@ namespace AndroidLogReader
                 if (uidNames.TryGetValue(p.Value, out name)) present.Add(name);
                 if (procs.TryGetValue(p.Key, out name)) present.Add(name.Split(new[] { ':' })[0]);
             }
-            var items = new List<object> { AllApps };
-            items.AddRange(appNames.FindAll(present.Contains).ToArray());
-            items.AddRange(appNames.FindAll(n => !present.Contains(n)).ToArray());
-            string text = AppBox.Text;
-            updating = true;
-            AppBox.BeginUpdate();
-            AppBox.Items.Clear();
-            AppBox.Items.AddRange(items.ToArray());
-            AppBox.SelectedItem = AppName ?? AllApps;
-            if (AppBox.Text != text) AppBox.Text = text; // недописанное имя не теряем
-            AppBox.EndUpdate();
-            updating = false;
+            List<string> items = appNames.FindAll(present.Contains);
+            AppBox.InLog = items.Count;
+            items.AddRange(appNames.FindAll(n => !present.Contains(n)));
+            return items;
         }
 
         int Uid(string package)
@@ -557,32 +523,18 @@ namespace AndroidLogReader
             View.SetRows(Entries.FindAll(filter.Match));
         }
 
-        /// <summary>Выбор из списка или часть имени, введённая с клавиатуры.</summary>
-        internal void ApplyApp()
+        internal void SetApp(string name)
         {
-            string text = AppBox.Text.Trim(), found = null;
-            if (text.Length > 0 && text != AllApps)
-                foreach (object item in AppBox.Items)
-                {
-                    string name = (string)item;
-                    if (name == AllApps) continue;
-                    if (name.Equals(text, StringComparison.OrdinalIgnoreCase)) { found = name; break; }
-                    if (found == null && name.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0)
-                        found = name;
-                }
-            updating = true;
-            AppBox.SelectedItem = found ?? AllApps;
-            updating = false;
-            if (found == AppName) return;
-            AppName = found;
+            AppBox.Selected = name;
+            if (name == AppName) return;
+            AppName = name;
             UpdateFilter();
         }
 
         internal void ResetFilters()
         {
             LevelBox.SelectedIndex = 0;
-            AppBox.SelectedIndex = 0;
-            ApplyApp();
+            SetApp(null);
             TagBox.Text = "";
             TextBox.Text = "";
             UpdateFilter();
@@ -623,7 +575,7 @@ namespace AndroidLogReader
                 }
                 process = name;
             }
-            AppBox.SelectedItem = process;
+            SetApp(process);
         }
 
         // -------------------------------------------------------- команды
